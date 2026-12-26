@@ -75,8 +75,41 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .mini{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .rule{border-left:3px solid var(--min);padding:2px 0 2px 12px}
-.goal{display:flex;flex-direction:column;gap:4px}
+.goal{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
 .goal .row span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
+input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);width:100%}
+.daynav{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.daynav .lbl{flex:1;text-align:center;font-family:var(--head);font-weight:700;font-size:16px;min-width:0}
+/* Kalender */
+.wrow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;min-height:48px}
+.wrow.t{outline:2px solid var(--fg);outline-offset:1px}
+.wrow .d{font-weight:600;min-width:66px;font-variant-numeric:tabular-nums}
+.wrow .s{flex:1;min-width:0;color:var(--muted);font-size:13px}
+.wrow .c{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
+.wrow .st{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.wrow .st.m{border-color:var(--accent);background:var(--accent-soft)}
+.wrow .st.f{border-color:var(--accent);background:var(--accent)}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mh{font-size:11px;color:var(--muted);text-align:center}
+.mc{aspect-ratio:1/1.05;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);font:inherit;font-size:13px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;cursor:pointer;min-width:0}
+.mc.m{background:var(--accent-soft);border-color:var(--accent)}
+.mc.f{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.mc.t{outline:2px solid var(--fg);outline-offset:1px}
+.pips{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:6px}
+.pips i{width:5px;height:5px;border-radius:50%;background:var(--min);display:block}
+.mc.f .pips i{background:var(--on-accent)}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
+.ym{display:flex;flex-direction:column;gap:4px}
+.yg{display:grid;grid-template-columns:repeat(7,14px);gap:3px}
+.yc{width:14px;height:14px;border-radius:3px;border:0;padding:0;background:var(--line);cursor:pointer}
+.yc.s{background:var(--min-soft);box-shadow:inset 0 0 0 1px var(--min)}
+.yc.m{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.yc.f{background:var(--accent)}
+.yc.t{outline:2px solid var(--fg);outline-offset:1px}
+.blank{visibility:hidden}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend span{display:flex;gap:5px;align-items:center}
+.legend i{width:12px;height:12px;border-radius:3px;display:block}
 .tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);
   padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:6px}
 .tabbar button{flex:1;font:inherit;font-weight:600;padding:12px 4px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
@@ -87,12 +120,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 </head>
 <body>
 <main>
-<header class="row">
-  <div><h1>Jean Ironman Tracker</h1><p class="sub date" id="today"></p></div>
-</header>
+<header><h1>Jean Ironman Tracker</h1></header>
 
-<!-- HEUTE -->
+<!-- HEUTE / TAG -->
 <section class="sec on" id="s-heute">
+  <div class="card">
+    <div class="daynav">
+      <button class="chip" id="dPrev" aria-label="Vortag">‹</button>
+      <div class="lbl" id="today"></div>
+      <button class="chip" id="dNext" aria-label="Folgetag">›</button>
+    </div>
+    <div class="row" id="viewnote" hidden>
+      <p class="sub">Du bearbeitest einen anderen Tag.</p>
+      <button class="chip" id="toToday">Zu heute</button>
+    </div>
+  </div>
+
   <div class="card">
     <div class="row">
       <div><div class="streak" id="streak">0</div><p class="sub">Tage in Folge Minimum geschafft</p></div>
@@ -101,23 +144,25 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   </div>
 
   <div class="card">
-    <h3>Wie fühlst du dich heute?</h3>
+    <h3>Wie fühlst du dich an diesem Tag?</h3>
     <div class="seg amp" id="amp">
       <button data-a="g" aria-pressed="false"><i style="background:var(--g)"></i>Grün</button>
       <button data-a="y" aria-pressed="false"><i style="background:var(--y)"></i>Gelb</button>
       <button data-a="r" aria-pressed="false"><i style="background:var(--r)"></i>Rot</button>
     </div>
-    <p class="sub" id="amp-text">Wähle, wie viel Energie du hast. Es gibt immer eine Stufe, die geht.</p>
+    <p class="sub" id="amp-text"></p>
   </div>
 
   <div class="card">
-    <h3>Heute dran</h3>
+    <h3 id="plan-h">Heute dran</h3>
     <b id="plan-t"></b>
     <p class="sub" id="plan-n"></p>
     <label class="row" style="justify-content:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="trav" style="width:20px;height:20px;accent-color:var(--accent)"> Ich bin unterwegs (Reisemodus)</label>
     <p class="how" id="trav-text" hidden></p>
     <h3>Erledigt (Antippen)</h3>
     <div class="seg" id="chips"></div>
+    <label class="row" style="justify-content:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="extra" style="width:20px;height:20px;accent-color:var(--accent)"> Etwas anderes extra gemacht</label>
+    <input type="text" id="extra-note" placeholder="Was? (optional, z. B. Wandern, Yoga)" maxlength="80" hidden>
   </div>
 
   <div class="card">
@@ -132,11 +177,36 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   </div>
 </section>
 
+<!-- KALENDER -->
+<section class="sec" id="s-kal">
+  <div class="card">
+    <div class="seg" id="calseg" role="group" aria-label="Ansicht">
+      <button data-v="woche" aria-pressed="false">Woche</button>
+      <button data-v="monat" aria-pressed="true">Monat</button>
+      <button data-v="jahr" aria-pressed="false">Jahr</button>
+    </div>
+    <div class="daynav">
+      <button class="chip" id="cPrev" aria-label="Zurück">‹</button>
+      <div class="lbl" id="cTitle"></div>
+      <button class="chip" id="cNext" aria-label="Weiter">›</button>
+    </div>
+    <p class="sub" id="cStats"></p>
+    <div id="cal"></div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Daily voll</span>
+      <span><i style="background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)"></i>Minimum</span>
+      <span><i style="background:var(--min-soft);box-shadow:inset 0 0 0 1px var(--min)"></i>etwas gemacht</span>
+      <span><i style="background:var(--min);width:6px;height:6px;border-radius:50%"></i>Einheit</span>
+    </div>
+    <p class="sub">Tippe auf einen Tag, um ihn anzusehen oder nachträglich zu ändern.</p>
+  </div>
+</section>
+
 <!-- WOCHE -->
 <section class="sec" id="s-woche">
   <div class="card">
     <h2 style="margin:0">Wochenziel</h2>
-    <p class="sub">Zählt sich aus deinen „Erledigt“-Tipps. Reihenfolge Swim, Bike, Run. Verpasst heißt: nächste in der Reihe, nie nachholen. Neue Woche startet montags.</p>
+    <p class="sub">Zählt sich aus deinen „Erledigt“-Tipps der aktuellen Woche. Reihenfolge Swim, Bike, Run. Verpasst heißt: nächste in der Reihe, nie nachholen. Neue Woche startet montags.</p>
     <div id="goals"></div>
   </div>
   <div class="card tbl">
@@ -225,6 +295,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
 <nav class="tabbar" role="tablist" aria-label="Bereiche">
   <button role="tab" data-tab="heute" aria-selected="true">Heute</button>
+  <button role="tab" data-tab="kal" aria-selected="false">Kalender</button>
   <button role="tab" data-tab="woche" aria-selected="false">Woche</button>
   <button role="tab" data-tab="plan" aria-selected="false">Plan</button>
 </nav>
@@ -235,6 +306,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   function get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
   function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
   const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const parse=k=>{const a=k.split('-');return new Date(+a[0],+a[1]-1,+a[2])};
 
   const DAILY=[
     {b:'Morgens, Block A (ca. 6 min)',items:[
@@ -263,34 +335,47 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
       {id:'d5',t:'Hand Raises',n:'1 × 10',h:'Beschreibung folgt, sobald klar ist, welche Variante gemeint ist.'},
       {id:'d6',t:'Leg Swimmers',n:'30 s',h:'Auf dem Bauch, Arme gestreckt oder unter der Stirn. Die Beine abwechselnd klein und schnell anheben, Bauch leicht anspannen.'}]}
   ];
-  const MINIDS=[];DAILY.forEach(b=>b.items.forEach(i=>{if(i.min)MINIDS.push(i.id)}));
-  const ALLIDS=[];DAILY.forEach(b=>b.items.forEach(i=>ALLIDS.push(i.id)));
+  const MINIDS=[],ALLIDS=[];
+  DAILY.forEach(b=>b.items.forEach(i=>{ALLIDS.push(i.id);if(i.min)MINIDS.push(i.id)}));
   const PLAN={
-    1:{t:'Swim 40 min',n:'Ein Technikpunkt, sonst ruhig schwimmen (z. B. 4 × 200 m).',tr:'Swim trocken, 8 min: Band-Zug mit hohem Ellbogen 2×12, Straight-Arm Pulldown 2×12, Scap Push-ups 2×10, Streamline-Hohlkörper 3×20 s. Im Hotelpool: 20 min locker.',p:['swim']},
-    2:{t:'Bike Z2 60 min',n:'Ab Februar: 5 × 6 min Schwelle (RPE 6–7), 1 min locker dazwischen.',tr:'Zügig gehen mit Steigung oder Treppen, 45 bis 60 min, oder Z2-Zirkel 30 min durchgehend.',p:['bike']},
-    3:{t:'Run Z2 35 bis 40 min',n:'Weicher Untergrund, locker. Schmerz bis 3/10, am nächsten Morgen weg.',tr:'Läuft immer: 30 min Z2 oder Run/Walk.',p:['run']},
-    4:{t:'Swim 40 min + Kraft-Tag (ca. 40 min)',n:'Kraft-Tag am besten abends. Block D im Daily entfällt.',tr:'Swim trocken (8 min) + Kraft-Tag mit Rucksack und Band. Wenig Zeit: Goblet Squat, RDL, Hamstring-Curls.',p:['swim','str']},
-    5:{t:'Bike locker 45 min oder nur Daily',n:'Freitag ist dein Puffer.',tr:'Nur Daily oder 30 min Gehen.',p:['bike']},
-    6:{t:'Long Ride',n:'Start 75 bis 90 min, +10 min pro Woche, Z2.',tr:'60 bis 90 min zügig gehen oder wandern, mit Steigung.',p:['lride']},
-    0:{t:'Long Run 60 min',n:'Start 60 min, höchstens +10 % pro Woche, entspannt in Z2.',tr:'45 bis 60 min locker laufen, Run/Walk ist ok.',p:['lrun']}
+    1:{t:'Swim 40 min',n:'Ein Technikpunkt, sonst ruhig schwimmen (z. B. 4 × 200 m).',tr:'Swim trocken, 8 min: Band-Zug mit hohem Ellbogen 2×12, Straight-Arm Pulldown 2×12, Scap Push-ups 2×10, Streamline-Hohlkörper 3×20 s. Im Hotelpool: 20 min locker.'},
+    2:{t:'Bike Z2 60 min',n:'Ab Februar: 5 × 6 min Schwelle (RPE 6–7), 1 min locker dazwischen.',tr:'Zügig gehen mit Steigung oder Treppen, 45 bis 60 min, oder Z2-Zirkel 30 min durchgehend.'},
+    3:{t:'Run Z2 35 bis 40 min',n:'Weicher Untergrund, locker. Schmerz bis 3/10, am nächsten Morgen weg.',tr:'Läuft immer: 30 min Z2 oder Run/Walk.'},
+    4:{t:'Swim 40 min + Kraft-Tag (ca. 40 min)',n:'Kraft-Tag am besten abends. Block D im Daily entfällt.',tr:'Swim trocken (8 min) + Kraft-Tag mit Rucksack und Band. Wenig Zeit: Goblet Squat, RDL, Hamstring-Curls.'},
+    5:{t:'Bike locker 45 min oder nur Daily',n:'Freitag ist dein Puffer.',tr:'Nur Daily oder 30 min Gehen.'},
+    6:{t:'Long Ride',n:'Start 75 bis 90 min, +10 min pro Woche, Z2.',tr:'60 bis 90 min zügig gehen oder wandern, mit Steigung.'},
+    0:{t:'Long Run 60 min',n:'Start 60 min, höchstens +10 % pro Woche, entspannt in Z2.',tr:'45 bis 60 min locker laufen, Run/Walk ist ok.'}
   };
   const CH=[['swim','Swim',2],['bike','Bike',2],['lride','Long Ride',1],['run','Run',1],['lrun','Long Run',1],['str','Kraft-Tag',1]];
   const AMP={g:'Grün: Plan machen, Voll-Daily und die Einheit des Tages.',y:'Gelb: Einheit halbieren, Daily nur Minimum oder Voll ohne Block D.',r:'Rot: nur das Minimum. Das zählt als geschaffter Tag.'};
+  const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 
-  let log=get('jr2-log',{}), mode=get('jr2-mode','all'), curKey='';
-  function entry(k){return log[k]||(log[k]={d:{},ch:{},amp:'',trav:false})}
-  function save(){const ks=Object.keys(log).sort();while(ks.length>150)delete log[ks.shift()];put('jr2-log',log)}
+  let log=get('jr2-log',{}), mode=get('jr2-mode','all'), viewKey='', todayKey=iso(new Date());
+  let calView='monat', anchor=new Date();
+
+  function entry(k){return log[k]||(log[k]={d:{},ch:{},amp:'',trav:false,extra:false,note:''})}
+  function isEmpty(e){return !e.amp&&!e.trav&&!e.extra&&!e.note&&!Object.keys(e.d).some(x=>e.d[x])&&!Object.keys(e.ch).some(x=>e.ch[x])}
+  function save(){for(const k in log)if(k!==viewKey&&isEmpty(log[k]))delete log[k];put('jr2-log',log)}
   function minDone(k){const e=log[k];return !!e&&MINIDS.every(i=>e.d[i])}
   function fullDone(k){const e=log[k];return !!e&&ALLIDS.every(i=>e.d[i])}
+  function dailyCount(k){const e=log[k];return e?ALLIDS.filter(i=>e.d[i]).length:0}
+  function sessCount(k){const e=log[k];if(!e)return 0;let n=CH.filter(c=>e.ch[c[0]]).length;if(e.extra)n++;return n}
+  function sessText(k){const e=log[k];if(!e)return '';const a=CH.filter(c=>e.ch[c[0]]).map(c=>c[1]);if(e.extra)a.push('Extra'+(e.note?': '+e.note:''));return a.join(', ')}
+  function status(k){return fullDone(k)?'f':(minDone(k)?'m':'')}
   function streak(){const d=new Date();let s=0;if(!minDone(iso(d)))d.setDate(d.getDate()-1);while(minDone(iso(d))){s++;d.setDate(d.getDate()-1)}return s}
   function weekCounts(){const c={},now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
     for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const e=log[iso(d)];if(e)for(const k in e.ch)if(e.ch[k])c[k]=(c[k]||0)+1}return c}
 
-  function build(){
-    const now=new Date(),k=iso(now);curKey=k;const e=entry(k),p=PLAN[now.getDay()];
-    $('#today').textContent=now.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  /* ---------- Tag ---------- */
+  function build(date){
+    const k=iso(date);viewKey=k;const e=entry(k),p=PLAN[date.getDay()],isToday=k===iso(new Date());
+    $('#today').textContent=date.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    $('#viewnote').hidden=isToday;
+    $('#plan-h').textContent=isToday?'Heute dran':'Plan für diesen Tag';
     $('#plan-t').textContent=p.t;$('#plan-n').textContent=p.n;$('#trav-text').textContent=p.tr;
     $('#trav').checked=!!e.trav;
+    $('#extra').checked=!!e.extra;$('#extra-note').hidden=!e.extra;$('#extra-note').value=e.note||'';
     const ch=$('#chips');ch.innerHTML='';
     CH.forEach(c=>{const b=document.createElement('button');b.className='chip';b.textContent=c[1];
       b.setAttribute('aria-pressed',!!e.ch[c[0]]);
@@ -318,7 +403,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     update();
   }
   function update(){
-    const k=curKey,e=entry(k),min=mode==='min';
+    const e=entry(viewKey),min=mode==='min';
     $('#daily').classList.toggle('minonly',min);
     $('#bMin').setAttribute('aria-pressed',min);$('#bAll').setAttribute('aria-pressed',!min);
     let total=0,ok=0;
@@ -326,34 +411,111 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     $('#prog').style.width=(total?ok/total*100:0)+'%';
     $('#count').textContent=(ok===total?'Geschafft: ':'')+ok+' von '+total;
     document.querySelectorAll('#amp button').forEach(b=>b.setAttribute('aria-pressed',e.amp===b.dataset.a));
-    $('#amp-text').textContent=e.amp?AMP[e.amp]:'Wähle, wie viel Energie du hast. Es gibt immer eine Stufe, die geht.';
+    $('#amp-text').textContent=e.amp?AMP[e.amp]:'Wähle, wie viel Energie du hattest. Es gibt immer eine Stufe, die geht.';
     $('#trav-text').hidden=!e.trav;
     $('#streak').textContent=streak();
     const dots=$('#dots');dots.innerHTML='';
-    const names=['So','Mo','Di','Mi','Do','Fr','Sa'];
     for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const kk=iso(d);
       const w=document.createElement('div');w.className='d7';
-      const c=document.createElement('i');c.className=fullDone(kk)?'f':(minDone(kk)?'m':'');if(i===0)c.className+=' t';
-      const s=document.createElement('span');s.textContent=names[d.getDay()];w.appendChild(c);w.appendChild(s);dots.appendChild(w)}
+      const c=document.createElement('i');c.className=status(kk);if(i===0)c.className+=' t';
+      const s=document.createElement('span');s.textContent=WD[d.getDay()];w.appendChild(c);w.appendChild(s);dots.appendChild(w)}
     const wc=weekCounts(),g=$('#goals');g.innerHTML='';
     CH.forEach(c=>{const n=wc[c[0]]||0;const w=document.createElement('div');w.className='goal';
       w.innerHTML='<div class="row"><span></span><span></span></div><div class="bar"><i></i></div>';
-      w.querySelector('span').textContent=c[1];w.querySelectorAll('span')[1].textContent=Math.min(n,c[2])+' / '+c[2]+(n>c[2]?' (+'+(n-c[2])+')':'');
+      const sp=w.querySelectorAll('span');sp[0].textContent=c[1];sp[1].textContent=Math.min(n,c[2])+' / '+c[2]+(n>c[2]?' (+'+(n-c[2])+')':'');
       w.querySelector('.bar i').style.width=Math.min(100,n/c[2]*100)+'%';g.appendChild(w)});
   }
+  function shiftDay(n){const d=parse(viewKey);d.setDate(d.getDate()+n);build(d)}
+  $('#dPrev').onclick=()=>shiftDay(-1);
+  $('#dNext').onclick=()=>shiftDay(1);
+  $('#toToday').onclick=()=>build(new Date());
   document.querySelectorAll('#amp button').forEach(b=>b.onclick=()=>{
-    const e=entry(curKey);e.amp=e.amp===b.dataset.a?'':b.dataset.a;
+    const e=entry(viewKey);e.amp=e.amp===b.dataset.a?'':b.dataset.a;
     if(e.amp==='r'){mode='min';put('jr2-mode',mode)}else if(e.amp==='g'){mode='all';put('jr2-mode',mode)}
     save();update()});
-  $('#trav').onchange=function(){entry(curKey).trav=this.checked;save();update()};
+  $('#trav').onchange=function(){entry(viewKey).trav=this.checked;save();update()};
+  $('#extra').onchange=function(){const e=entry(viewKey);e.extra=this.checked;$('#extra-note').hidden=!this.checked;save();update()};
+  $('#extra-note').oninput=function(){entry(viewKey).note=this.value;save()};
   $('#bMin').onclick=()=>{mode='min';put('jr2-mode',mode);update()};
   $('#bAll').onclick=()=>{mode='all';put('jr2-mode',mode);update()};
-  document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
-    document.querySelectorAll('.tabbar button').forEach(x=>x.setAttribute('aria-selected',x===b));
-    document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+b.dataset.tab));
-    window.scrollTo(0,0)});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&iso(new Date())!==curKey)build()});
-  build();
+
+  /* ---------- Kalender ---------- */
+  function range(){
+    const a=new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate());
+    if(calView==='woche'){const s=new Date(a);s.setDate(a.getDate()-((a.getDay()+6)%7));const e=new Date(s);e.setDate(s.getDate()+6);return [s,e]}
+    if(calView==='monat')return [new Date(a.getFullYear(),a.getMonth(),1),new Date(a.getFullYear(),a.getMonth()+1,0)];
+    return [new Date(a.getFullYear(),0,1),new Date(a.getFullYear(),11,31)];
+  }
+  function openDay(k){build(parse(k));showTab('heute')}
+  function dayBtn(cls,k,label){const b=document.createElement('button');b.className=cls;b.setAttribute('aria-label',label);b.onclick=()=>openDay(k);return b}
+  function renderCal(){
+    const r=range(),s=r[0],e=r[1],box=$('#cal'),tk=iso(new Date());box.innerHTML='';
+    let mn=0,fu=0,se=0;
+    for(let d=new Date(s);d<=e;d.setDate(d.getDate()+1)){const k=iso(d);if(fullDone(k))fu++;else if(minDone(k))mn++;se+=sessCount(k)}
+    $('#cTitle').textContent=calView==='woche'?s.getDate()+'.'+(s.getMonth()+1)+'. bis '+e.getDate()+'.'+(e.getMonth()+1)+'.'+e.getFullYear()
+      :calView==='monat'?s.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):String(s.getFullYear());
+    $('#cStats').textContent='Minimum geschafft: '+(fu+mn)+' Tage, davon voll: '+fu+'. Einheiten: '+se+'.';
+    document.querySelectorAll('#calseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===calView));
+    if(calView==='woche'){
+      const wrap=document.createElement('div');wrap.style.cssText='display:flex;flex-direction:column;gap:6px';
+      for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=iso(d);
+        const b=dayBtn('wrow'+(k===tk?' t':''),k,d.toLocaleDateString('de-DE'));
+        b.innerHTML='<span class="d"></span><span class="s"></span><span class="c"></span><span class="st '+status(k)+'"></span>';
+        b.querySelector('.d').textContent=WD[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.';
+        b.querySelector('.s').textContent=sessText(k)||'–';
+        b.querySelector('.c').textContent=dailyCount(k)+'/'+ALLIDS.length;
+        wrap.appendChild(b)}
+      box.appendChild(wrap);
+    }else if(calView==='monat'){
+      const g=document.createElement('div');g.className='mgrid';
+      ['Mo','Di','Mi','Do','Fr','Sa','So'].forEach(n=>{const h=document.createElement('div');h.className='mh';h.textContent=n;g.appendChild(h)});
+      for(let i=0;i<(s.getDay()+6)%7;i++){const x=document.createElement('div');x.className='blank';g.appendChild(x)}
+      for(let d=new Date(s);d<=e;d.setDate(d.getDate()+1)){const k=iso(d);
+        const b=dayBtn('mc '+status(k)+(k===tk?' t':''),k,d.toLocaleDateString('de-DE'));
+        const n=document.createElement('span');n.textContent=d.getDate();
+        const p=document.createElement('span');p.className='pips';for(let j=0;j<Math.min(sessCount(k),6);j++)p.appendChild(document.createElement('i'));
+        b.appendChild(n);b.appendChild(p);g.appendChild(b)}
+      box.appendChild(g);
+    }else{
+      const g=document.createElement('div');g.className='ygrid';
+      for(let m=0;m<12;m++){
+        const first=new Date(s.getFullYear(),m,1),last=new Date(s.getFullYear(),m+1,0);
+        const w=document.createElement('div');w.className='ym';
+        const h=document.createElement('h3');h.textContent=MON[m];w.appendChild(h);
+        const yg=document.createElement('div');yg.className='yg';
+        for(let i=0;i<(first.getDay()+6)%7;i++){const x=document.createElement('div');x.className='yc blank';yg.appendChild(x)}
+        for(let d=new Date(first);d<=last;d.setDate(d.getDate()+1)){const k=iso(d);
+          let st=status(k);if(!st&&(sessCount(k)>0||dailyCount(k)>0))st='s';
+          yg.appendChild(dayBtn('yc '+st+(k===tk?' t':''),k,d.toLocaleDateString('de-DE')))}
+        w.appendChild(yg);g.appendChild(w)}
+      box.appendChild(g);
+    }
+  }
+  function navCal(n){
+    const a=anchor;
+    if(calView==='woche'){anchor=new Date(a.getFullYear(),a.getMonth(),a.getDate()+7*n)}
+    else if(calView==='monat'){anchor=new Date(a.getFullYear(),a.getMonth()+n,1)}
+    else{anchor=new Date(a.getFullYear()+n,0,1)}
+    renderCal();
+  }
+  $('#cPrev').onclick=()=>navCal(-1);
+  $('#cNext').onclick=()=>navCal(1);
+  document.querySelectorAll('#calseg button').forEach(b=>b.onclick=()=>{calView=b.dataset.v;renderCal()});
+
+  /* ---------- Tabs ---------- */
+  function showTab(name){
+    document.querySelectorAll('.tabbar button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===name));
+    document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id==='s-'+name));
+    if(name==='kal'){anchor=new Date(anchor);renderCal()}
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    const nk=iso(new Date());
+    if(nk!==todayKey){const wasToday=viewKey===todayKey;todayKey=nk;if(wasToday)build(new Date());else update()}
+  });
+  build(new Date());
 })();
 </script>
 </body>
