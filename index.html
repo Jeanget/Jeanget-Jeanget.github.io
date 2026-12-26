@@ -52,7 +52,6 @@ p{margin:0}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button,.chip{font:inherit;padding:8px 12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;cursor:pointer;min-height:40px}
 .seg button[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.chip.plan{border-color:var(--accent);border-style:dashed}
 .amp button{display:flex;gap:8px;align-items:center}
 .amp i{width:12px;height:12px;border-radius:50%;display:block}
 .item{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line)}
@@ -293,7 +292,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     $('#plan-t').textContent=p.t;$('#plan-n').textContent=p.n;$('#trav-text').textContent=p.tr;
     $('#trav').checked=!!e.trav;
     const ch=$('#chips');ch.innerHTML='';
-    CH.forEach(c=>{const b=document.createElement('button');b.className='chip'+(p.p.includes(c[0])?' plan':'');b.textContent=c[1];
+    CH.forEach(c=>{const b=document.createElement('button');b.className='chip';b.textContent=c[1];
       b.setAttribute('aria-pressed',!!e.ch[c[0]]);
       b.onclick=()=>{e.ch[c[0]]=!e.ch[c[0]];b.setAttribute('aria-pressed',e.ch[c[0]]);save();update()};ch.appendChild(b)});
     const root=$('#daily');root.innerHTML='';
