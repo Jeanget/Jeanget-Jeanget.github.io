@@ -77,7 +77,11 @@ ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 .rule{border-left:3px solid var(--min);padding:2px 0 2px 12px}
 .goal{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
 .goal .row span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
-input[type=text]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);width:100%}
+input[type=text],input[type=password],textarea{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);width:100%}
+textarea{min-height:80px;resize:vertical}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+a{color:var(--accent)}
 .daynav{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .daynav .lbl{flex:1;text-align:center;font-family:var(--head);font-weight:700;font-size:16px;min-width:0}
 /* Kalender */
@@ -120,7 +124,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 </head>
 <body>
 <main>
-<header><h1>Jean Ironman Tracker</h1></header>
+<header class="row"><h1>Jean Ironman Tracker</h1><button class="q" id="syncst" type="button">Nur dieses Gerät</button></header>
 
 <!-- HEUTE / TAG -->
 <section class="sec on" id="s-heute">
@@ -234,6 +238,41 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
 <!-- PLAN -->
 <section class="sec" id="s-plan">
+  <div class="card" id="synccard">
+    <h2 style="margin:0">Sync zwischen Geräten</h2>
+    <p class="sub" id="sync-state"></p>
+    <div id="sync-off" style="display:flex;flex-direction:column;gap:10px">
+      <p>Ohne Sync speichert jedes Gerät nur für sich. Einmal einrichten, dann gleichen Laptop und Handy automatisch ab. Die Daten liegen in einer privaten Gist in deinem GitHub-Konto, nicht in diesem öffentlichen Repository.</p>
+      <h3>Auf dem Gerät mit den meisten Daten</h3>
+      <ol>
+        <li>Öffne <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=jr-tracker" target="_blank" rel="noopener">diese GitHub-Seite</a>, wähle unter „Expiration“ am besten „No expiration“ und tippe unten auf „Generate token“. Der Haken bei „gist“ ist schon gesetzt.</li>
+        <li>Kopiere den Token (beginnt mit ghp_) und füge ihn hier ein.</li>
+        <li>Tippe „Sync einrichten“, dann „Kopplungscode kopieren“.</li>
+      </ol>
+      <input type="password" id="tok" placeholder="Token einfügen (ghp_…)" autocomplete="off">
+      <button class="chip" id="bSetup" type="button">Sync einrichten</button>
+      <hr>
+      <h3>Auf dem anderen Gerät</h3>
+      <input type="text" id="code" placeholder="Kopplungscode einfügen" autocomplete="off">
+      <button class="chip" id="bJoin" type="button">Gerät verbinden</button>
+    </div>
+    <div id="sync-on" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="seg">
+        <button class="chip" id="bNow" type="button">Jetzt synchronisieren</button>
+        <button class="chip" id="bCode" type="button">Kopplungscode kopieren</button>
+        <button class="chip" id="bOff" type="button">Sync trennen</button>
+      </div>
+      <input type="text" id="codeout" readonly hidden>
+      <p class="sub">Der Kopplungscode enthält deinen Token. Gib ihn niemandem und lösche ihn nach dem Einfügen aus Notizen oder Chats.</p>
+    </div>
+    <hr>
+    <h3>Backup</h3>
+    <textarea id="imp" placeholder="Hier erscheint das Backup oder füge eins zum Einlesen ein"></textarea>
+    <div class="seg">
+      <button class="chip" id="bExp" type="button">Backup erzeugen</button>
+      <button class="chip" id="bImp" type="button">Backup einlesen</button>
+    </div>
+  </div>
   <div class="card">
     <h2 style="margin:0">So funktioniert es</h2>
     <ul>
@@ -356,7 +395,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
   function entry(k){return log[k]||(log[k]={d:{},ch:{},amp:'',trav:false,extra:false,note:''})}
   function isEmpty(e){return !e.amp&&!e.trav&&!e.extra&&!e.note&&!Object.keys(e.d).some(x=>e.d[x])&&!Object.keys(e.ch).some(x=>e.ch[x])}
-  function save(){for(const k in log)if(k!==viewKey&&isEmpty(log[k]))delete log[k];put('jr2-log',log)}
+  function save(){const c=log[viewKey];if(c)c.u=Date.now();for(const k in log)if(k!==viewKey&&!log[k].u&&isEmpty(log[k]))delete log[k];put('jr2-log',log);schedSync()}
   function minDone(k){const e=log[k];return !!e&&MINIDS.every(i=>e.d[i])}
   function fullDone(k){const e=log[k];return !!e&&ALLIDS.every(i=>e.d[i])}
   function dailyCount(k){const e=log[k];return e?ALLIDS.filter(i=>e.d[i]).length:0}
@@ -502,6 +541,79 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   $('#cNext').onclick=()=>navCal(1);
   document.querySelectorAll('#calseg button').forEach(b=>b.onclick=()=>{calView=b.dataset.v;renderCal()});
 
+  /* ---------- Sync ---------- */
+  let sync=get('jr2-sync',null),syncBusy=false,again=false,syncTimer=null,lastSync=get('jr2-lastsync','');
+  function nowTxt(){return new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
+  function cleanLog(l){const o={};for(const k in l)if(l[k].u||!isEmpty(l[k]))o[k]=l[k];return o}
+  function mergeLogs(a,b){const o={};new Set(Object.keys(a).concat(Object.keys(b))).forEach(k=>{const x=a[k],y=b[k];o[k]=!x?y:!y?x:((y.u||0)>(x.u||0)?y:x)});return o}
+  function msg(t){$('#sync-state').textContent=t}
+  function syncUI(){
+    const on=!!sync&&!!sync.g;
+    $('#sync-on').hidden=!on;$('#sync-off').hidden=on;
+    $('#sync-on').style.display=on?'flex':'none';$('#sync-off').style.display=on?'none':'flex';
+    $('#syncst').textContent=on?(lastSync?'Sync ok '+lastSync:'Sync verbunden'):'Nur dieses Gerät';
+    msg(on?'Verbunden. Zuletzt synchronisiert: '+(lastSync||'noch nicht')+'.':'Nicht eingerichtet. Jedes Gerät speichert nur für sich.');
+  }
+  async function api(method,url,body){
+    const r=await fetch('https://api.github.com'+url,{method:method,headers:{'Authorization':'Bearer '+sync.t,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    if(!r.ok)throw new Error(r.status===401?'Token ungültig oder abgelaufen':r.status===404?'Gist nicht gefunden':'Fehler '+r.status);
+    return r.json();
+  }
+  async function syncNow(){
+    if(!sync||!sync.g)return;
+    if(syncBusy){again=true;return}
+    syncBusy=true;$('#syncst').textContent='Sync…';
+    try{
+      const g=await api('GET','/gists/'+sync.g),f=g.files&&g.files['jr2-data.json'];let remote={};
+      if(f){const txt=f.truncated?await(await fetch(f.raw_url)).text():f.content;try{remote=(JSON.parse(txt)||{}).log||{}}catch(e){}}
+      const before=log[viewKey],merged=mergeLogs(log,remote),out=cleanLog(merged);
+      const need=Object.keys(out).length!==Object.keys(remote).length||Object.keys(out).some(k=>JSON.stringify(out[k])!==JSON.stringify(remote[k]));
+      log=merged;put('jr2-log',log);
+      if(need)await api('PATCH','/gists/'+sync.g,{files:{'jr2-data.json':{content:JSON.stringify({log:out})}}});
+      lastSync=nowTxt();put('jr2-lastsync',lastSync);syncUI();
+      if(log[viewKey]!==before&&document.activeElement!==$('#extra-note'))build(parse(viewKey));else update();
+    }catch(e){$('#syncst').textContent='Sync-Fehler';msg('Sync fehlgeschlagen: '+e.message)}
+    syncBusy=false;
+    if(again){again=false;syncNow()}
+  }
+  function schedSync(){if(!sync||!sync.g)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
+  function initSync(){
+    $('#syncst').onclick=()=>showTab('plan');
+    $('#bSetup').onclick=async()=>{
+      const t=$('#tok').value.trim();if(!t){msg('Bitte zuerst den Token einfügen.');return}
+      sync={t:t,g:''};const now=Date.now();for(const k in log)if(!log[k].u&&!isEmpty(log[k]))log[k].u=now;
+      try{
+        msg('Richte ein…');
+        const g=await api('POST','/gists',{description:'Jean Tracker Daten (privat)',public:false,files:{'jr2-data.json':{content:JSON.stringify({log:cleanLog(log)})}}});
+        sync.g=g.id;put('jr2-sync',sync);put('jr2-log',log);$('#tok').value='';lastSync=nowTxt();put('jr2-lastsync',lastSync);syncUI();
+        msg('Eingerichtet. Tippe jetzt „Kopplungscode kopieren“ und füge den Code auf dem anderen Gerät ein.');
+      }catch(e){sync=null;msg('Einrichtung fehlgeschlagen: '+e.message)}
+    };
+    $('#bJoin').onclick=()=>{
+      try{const o=JSON.parse(atob($('#code').value.trim()));if(!o.t||!o.g)throw new Error('x');
+        sync={t:o.t,g:o.g};put('jr2-sync',sync);$('#code').value='';syncUI();syncNow()}
+      catch(e){sync=null;msg('Der Kopplungscode ist ungültig.')}
+    };
+    $('#bCode').onclick=async()=>{
+      const c=btoa(JSON.stringify({t:sync.t,g:sync.g}));
+      try{await navigator.clipboard.writeText(c);msg('Kopplungscode kopiert. Füge ihn auf dem anderen Gerät ein und lösche ihn danach aus Notizen oder Chats.')}
+      catch(e){const o=$('#codeout');o.hidden=false;o.value=c;o.select();msg('Kopieren nicht möglich. Markiere den Code im Feld unten und kopiere ihn von Hand.')}
+    };
+    $('#bNow').onclick=syncNow;
+    $('#bOff').onclick=()=>{sync=null;try{localStorage.removeItem('jr2-sync')}catch(e){}$('#codeout').hidden=true;syncUI()};
+    $('#bExp').onclick=async()=>{
+      const s=JSON.stringify({log:cleanLog(log)});$('#imp').value=s;
+      try{await navigator.clipboard.writeText(s);msg('Backup erzeugt und kopiert.')}catch(e){$('#imp').select();msg('Backup erzeugt. Kopiere es von Hand aus dem Feld.')}
+    };
+    $('#bImp').onclick=()=>{
+      try{const o=JSON.parse($('#imp').value);if(!o||typeof o.log!=='object')throw new Error('x');
+        log=mergeLogs(log,o.log);put('jr2-log',log);build(parse(viewKey));schedSync();msg('Backup eingelesen und mit deinen Daten zusammengeführt.')}
+      catch(e){msg('Das Backup konnte nicht gelesen werden.')}
+    };
+    syncUI();syncNow();
+    setInterval(()=>{if(!document.hidden)syncNow()},60000);
+  }
+
   /* ---------- Tabs ---------- */
   function showTab(name){
     document.querySelectorAll('.tabbar button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===name));
@@ -512,10 +624,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)return;
+    syncNow();
     const nk=iso(new Date());
     if(nk!==todayKey){const wasToday=viewKey===todayKey;todayKey=nk;if(wasToday)build(new Date());else update()}
   });
   build(new Date());
+  initSync();
 })();
 </script>
 </body>
